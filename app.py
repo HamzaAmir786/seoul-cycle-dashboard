@@ -2,6 +2,7 @@ import streamlit as st
 import matplotlib.pyplot as plt
 from filters import load_data, apply_filters
 import charts
+from csv_explorer import uploaded_dashboard
 
 st.set_page_config(page_title="Seoul Cycle | EDA Dashboard", page_icon="🚲",
                    layout="wide", initial_sidebar_state="expanded")
@@ -10,6 +11,39 @@ st.set_page_config(page_title="Seoul Cycle | EDA Dashboard", page_icon="🚲",
 def get_data():
     return load_data()
 
+
+# A new widget key resets both the displayed control and its value.
+if "filter_version" not in st.session_state:
+    st.session_state.filter_version = 0
+
+
+def reset_filters():
+    st.session_state.filter_version += 1
+
+
+def widget_key(name):
+    return f"{name}_{st.session_state.filter_version}"
+
+# Keep the default dataset and allow another CSV to replace it.
+if "upload_version" not in st.session_state:
+    st.session_state.upload_version = 0
+
+
+def remove_csv():
+    st.session_state.upload_version += 1
+    reset_filters()
+
+
+st.sidebar.header("Dataset")
+upload = st.sidebar.file_uploader(
+    "Upload any CSV", type=["csv"], key=f"upload_{st.session_state.upload_version}"
+)
+if upload is not None:
+    st.sidebar.button("Remove uploaded CSV", on_click=remove_csv, use_container_width=True)
+    uploaded_dashboard(upload, widget_key, reset_filters)
+    st.stop()
+
+st.sidebar.caption("Using the original Seoul bike dataset.")
 
 data, quality = get_data()
 
@@ -23,18 +57,14 @@ end = data["Date"].max().date()
 max_rentals = int(data["Rentals"].max())
 holiday_options = sorted(data["Holiday"].unique().tolist())
 
-def reset_filters():
-    for key in ["dates", "season", "rentals", "holidays", "keyword", "metric", "scatter_metric"]:
-        st.session_state.pop(key, None)
-
 st.sidebar.header("Filter all charts")
 st.sidebar.button("Reset all filters", on_click=reset_filters, use_container_width=True)
 dates = st.sidebar.date_input("Date range", value=(start, end), min_value=start,
-                              max_value=end, key="dates")
-season = st.sidebar.selectbox("Season", ["All seasons"] + sorted(data["Season"].unique().tolist()), key="season")
-rentals = st.sidebar.slider("Hourly rentals", 0, max_rentals, (0, max_rentals), key="rentals")
-holidays = st.sidebar.multiselect("Holiday status", holiday_options, default=holiday_options, key="holidays")
-keyword = st.sidebar.text_input("Search records", placeholder="e.g. Summer or Weekend", key="keyword")
+                              max_value=end, key=widget_key("dates"))
+season = st.sidebar.selectbox("Season", ["All seasons"] + sorted(data["Season"].unique().tolist()), key=widget_key("season"))
+rentals = st.sidebar.slider("Hourly rentals", 0, max_rentals, (0, max_rentals), key=widget_key("rentals"))
+holidays = st.sidebar.multiselect("Holiday status", holiday_options, default=holiday_options, key=widget_key("holidays"))
+keyword = st.sidebar.text_input("Search records", placeholder="e.g. Summer or Weekend", key=widget_key("keyword"))
 st.sidebar.caption("Every filter updates all KPI cards, charts and data tables.")
 
 if len(dates) != 2:
@@ -44,11 +74,12 @@ if len(dates) != 2:
 filtered = apply_filters(data, dates, season, rentals, holidays, keyword)
 
 if filtered.empty:
-    st.warning("No records match the selected filters. Change a filter or press Reset all filters.")
+    st.info("No data available for the selected filters.")
     st.stop()
 
 st.subheader("Overview")
-a, b, c, d, e = st.columns(5)
+a, b, c = st.columns(3)
+d, e = st.columns(2)
 a.metric("Records", f"{len(filtered):,}", f"{len(filtered)/len(data):.1%} of dataset", delta_color="off")
 b.metric("Total rentals", f"{filtered['Rentals'].sum():,}")
 c.metric("Average hourly", f"{filtered['Rentals'].mean():,.1f}")
@@ -75,10 +106,10 @@ st.divider()
 st.subheader("Distribution and weather")
 numeric_options = filtered.select_dtypes(include="number").columns.tolist()
 metric = st.selectbox("Variable for histogram and violin plot", numeric_options,
-                      index=numeric_options.index("Rentals"), key="metric")
+                      index=numeric_options.index("Rentals"), key=widget_key("metric"))
 scatter_options = [c for c in numeric_options if c != "Rentals"]
 scatter_metric = st.selectbox("Variable for scatter plot", scatter_options,
-                             index=scatter_options.index("Temperature (C)"), key="scatter_metric")
+                             index=scatter_options.index("Temperature (C)"), key=widget_key("scatter_metric"))
 left, right = st.columns(2)
 display_chart(left, charts.histogram(filtered, metric), "Frequency of observed values.")
 display_chart(right, charts.scatter_plot(filtered, scatter_metric), "Relationship with hourly rentals; not proof of causation.")

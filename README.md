@@ -84,6 +84,10 @@ The top cards show record count, total rentals, average rentals per hour, highes
 
 Filters: date range, season dropdown, rental count slider, holiday multi-select, literal search across columns and reset button. Filters apply together to all charts, cards and the table. Empty results show a clear message. Numerical chart controls allow additional numeric columns to be explored if they are added to the CSV, provided the original required columns are retained.
 
+### Upload your own CSV
+
+The default dashboard uses the original Seoul dataset. Upload a different CSV using the sidebar. The CSV Explorer detects date, numerical and categorical columns from the available values. It automatically shows charts suited to those columns and skips charts that cannot be created. Choose available columns to filter or compare, and use Reset all filters to return to default selections. Empty files and empty results show an information message rather than a chart error. Remove uploaded CSV returns to the original Seoul dashboard. Comma, semicolon, tab and pipe separators and common text encodings are supported; files must be readable CSVs under 50 MB. Column types are inferred, so unusual formats may need correction in the source file.
+
 ## 6. Main findings
 
 Calculated from the entire original dataset:
@@ -105,6 +109,7 @@ dashboard_project/
   notebooks/analysis.ipynb
   app.py
   charts.py
+  csv_explorer.py
   filters.py
   requirements.txt
   README.md
